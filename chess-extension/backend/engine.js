@@ -2,17 +2,6 @@ import { spawn } from 'child_process';
 import { EventEmitter } from 'events';
 import os from 'os';
 
-// Speed notes:
-// - Threads/Hash are applied at startup (ENGINE_THREADS / ENGINE_HASH in .env,
-//   default: all cores but two, 256 MB). Stockfish's default is 1 thread / 16 MB.
-// - The top N moves come from ONE search with MultiPV, not N searches.
-// - No `ucinewgame` per request, so the hash table carries over while you step
-//   through a game and nearby positions are found much faster.
-// - Every search has a time cap (`go depth D movetime T`, whichever comes first).
-// - Only one search runs at a time. A new request stops the running one
-//   (it still returns its best result so far), so the newest position wins.
-// - Engine output is only logged when ENGINE_DEBUG=1.
-
 let DEBUG = false; // set from ENGINE_DEBUG=1 in init() (after .env is loaded)
 const DEFAULT_THREADS = Math.max(1, (os.cpus()?.length || 2) - 2);
 
@@ -30,7 +19,7 @@ export class StockfishEngine extends EventEmitter {
       Hash: +(hash || process.env.ENGINE_HASH || 256),
       MultiPV: 1,
     };
-    this.current = null;        // the running search, if any
+    this.current = null;       
     this.queue = Promise.resolve();
     this.searchSeq = 0;
     this.latestOnlyId = 0;
@@ -112,11 +101,7 @@ export class StockfishEngine extends EventEmitter {
     this.emit('info', info);
   }
 
-  // Core search. Runs searches one at a time.
-  // latestOnly (used by the live board overlay): a newer latestOnly request
-  // stops this one early, or skips it if it hasn't started yet. Other searches
-  // (popup, game analysis) always run to completion.
-  // Returns { bestMove, lines: [info per multipv, best first], time }.
+
   search({ fen, moves = [], depth = 20, multiPV = 1, moveTime = 2000, nodes, latestOnly = false } = {}) {
     const id = ++this.searchSeq;
     if (latestOnly) {
@@ -156,7 +141,6 @@ export class StockfishEngine extends EventEmitter {
             .sort((a, b) => a.multipv - b.multipv);
           resolve({ bestMove: bestMove === '(none)' ? null : bestMove, lines: sorted, time: Date.now() - started });
         };
-        // If Stockfish never answers, stop it rather than hang the request.
         const safety = setTimeout(() => this.send('stop'), (moveTime || 30000) + 5000);
         this.current = { latestOnly, reject: (e) => { cleanup(); reject(e); } };
         this.on('info', onInfo);
@@ -175,8 +159,7 @@ export class StockfishEngine extends EventEmitter {
     return p;
   }
 
-  // Top `multiLine` candidate moves for the side to move, from one MultiPV search.
-  // Shape kept compatible with the extension: [{ move, analysis: { depth, score, pv, ... } }]
+
   async analyze(fen, depth = 20, multiLine = 3, moveTime = 2000, latestOnly = false) {
     const r = await this.search({ fen, depth, multiPV: Math.max(1, +multiLine || 1), moveTime, latestOnly });
     return r.lines.map((l) => ({ move: l.pv[0], analysis: { ...l, time: r.time } }));
