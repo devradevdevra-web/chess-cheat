@@ -5,9 +5,6 @@ export class EndgameTablebases {
   }
 
   loadTablebases() {
-    // Syzygy tablebase information and patterns
-    // This is representative data - full Syzygy tablebases are very large files
-    
     this.tablebases.set('KPk', {
       name: 'King and Pawn vs King',
       pieces: 3,
@@ -136,18 +133,15 @@ export class EndgameTablebases {
   }
 
   lookup(fen) {
-    // Extract material signature from FEN
     const signature = this.getMaterialSignature(fen);
     return this.tablebases.get(signature) || null;
   }
 
   getMaterialSignature(fen) {
-    // Convert FEN to material signature (e.g., KQk, KRPk)
     const piecePart = fen.split(' ')[0];
     
     let signature = '';
     
-    // Count pieces
     const whiteKing = piecePart.includes('K') ? 'K' : '';
     const blackKing = piecePart.includes('k') ? 'k' : '';
     
@@ -161,7 +155,6 @@ export class EndgameTablebases {
   }
 
   isTablebaseMaterial(fen) {
-    // Check if position has tablebase available (5 pieces or less)
     const signature = this.getMaterialSignature(fen);
     return signature.length <= 5;
   }
@@ -181,7 +174,6 @@ export class EndgameTablebases {
   }
 
   evaluateEndgame(fen) {
-    // Provide evaluation guidance for endgames
     const info = this.lookup(fen);
     if (!info) return null;
 
