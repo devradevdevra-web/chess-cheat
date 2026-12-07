@@ -1,10 +1,9 @@
-// Background service worker - communicates with local backend
+
 
 const BACKEND_URL = 'http://localhost:3000';
 let backendReady = false;
 let currentAnalysis = null;
 
-// Initialize backend connection
 async function initBackend() {
   try {
     const response = await fetch(`${BACKEND_URL}/health`);
@@ -12,7 +11,6 @@ async function initBackend() {
       backendReady = true;
       console.log('✓ Connected to backend');
       
-      // Initialize engines
       const initResponse = await fetch(`${BACKEND_URL}/init`, { method: 'POST' });
       if (initResponse.ok) {
         console.log('✓ Engines initialized');
@@ -24,9 +22,6 @@ async function initBackend() {
   }
 }
 
-// Listen for messages from popup and content script
-// Returning true keeps the message channel open until sendResponse is called,
-// which is what lets async handlers reply (an async listener alone doesn't).
 chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
   if (request.action === 'positionChanged') return false;
   if (request.action === 'ensureInjected') {
@@ -193,17 +188,13 @@ async function getEngineInfo() {
   return null;
 }
 
-// Initialize on background start
 chrome.runtime.onInstalled.addListener(() => {
   initBackend();
   injectIntoOpenTabs();
 });
 chrome.runtime.onStartup.addListener(injectIntoOpenTabs);
 
-// Manifest content scripts only load on a fresh page load, so tabs that were
-// already open when the extension was installed/reloaded wouldn't get the
-// board overlay until refreshed. Inject into them directly. Both scripts guard
-// against running twice.
+
 async function ensureInjected(tabId) {
   try {
     await chrome.scripting.executeScript({ target: { tabId }, files: ['page-hook.js'], world: 'MAIN' });
@@ -220,7 +211,6 @@ async function injectIntoOpenTabs() {
   await Promise.all(tabs.map((t) => ensureInjected(t.id)));
 }
 
-// Keep trying to connect
 setInterval(() => {
   if (!backendReady) {
     initBackend();
