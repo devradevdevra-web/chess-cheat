@@ -17,7 +17,6 @@ app.use(cors());
 app.use(express.json({ limit: '50mb' }));
 app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
-// One line per request, e.g. "POST /analyze [board overlay] 200 452ms"
 app.use((req, res, next) => {
   if (req.path === '/health') return next();
   const start = Date.now();
@@ -28,7 +27,6 @@ app.use((req, res, next) => {
   next();
 });
 
-// Initialize engines
 let engine = null;
 let openingBook = null;
 let endgameDB = null;
@@ -45,8 +43,6 @@ app.get('/health', (req, res) => {
   });
 });
 
-// Load Stockfish, the opening book and endgame data once. Shared by startup,
-// /init and the middleware below, so concurrent callers wait on the same load.
 let initPromise = null;
 function ensureInit() {
   if (!initPromise) {
@@ -64,15 +60,14 @@ function ensureInit() {
       if (!endgameDB) endgameDB = new EndgameTablebases();
       if (!analyzer) analyzer = new GameAnalyzer(engine, openingBook);
     })().catch((err) => {
-      initPromise = null; // allow a retry on the next request
+      initPromise = null; 
       throw err;
     });
   }
   return initPromise;
 }
 
-// Every route except these needs the engine: load it on demand instead of
-// answering 400 "Engine not initialized".
+
 const NO_INIT = new Set(['/health', '/init', '/shutdown']);
 app.use(async (req, res, next) => {
   if (NO_INIT.has(req.path)) return next();
@@ -85,7 +80,6 @@ app.use(async (req, res, next) => {
   }
 });
 
-// Initialize engines
 app.post('/init', async (req, res) => {
   try {
     await ensureInit();
@@ -103,7 +97,6 @@ app.post('/init', async (req, res) => {
   }
 });
 
-// Analyze position
 app.post('/analyze', async (req, res) => {
   try {
     if (!engine) {
@@ -124,7 +117,6 @@ app.post('/analyze', async (req, res) => {
       throw err;
     }
     
-    // Get opening info with randomized variation suggestions
     const book = openingBook ? openingBook.lookup(fen, true) : null;
     const endgame = endgameDB ? endgameDB.evaluateEndgame(fen) : null;
 
@@ -141,7 +133,6 @@ app.post('/analyze', async (req, res) => {
   }
 });
 
-// Get best moves
 app.post('/best-moves', async (req, res) => {
   try {
     if (!engine) {
@@ -162,7 +153,6 @@ app.post('/best-moves', async (req, res) => {
   }
 });
 
-// Evaluate position
 app.post('/evaluate', async (req, res) => {
   try {
     if (!engine) {
@@ -183,7 +173,6 @@ app.post('/evaluate', async (req, res) => {
   }
 });
 
-// Analyze full game
 app.post('/analyze-game', async (req, res) => {
   try {
     if (!analyzer) {
@@ -217,7 +206,6 @@ app.post('/opening-info', async (req, res) => {
       return res.status(400).json({ error: 'FEN required' });
     }
 
-    // randomVariation defaults to true - gives varied opening suggestions
     const info = openingBook.lookup(fen, randomVariation);
     res.json(info || { message: 'Position not in opening book' });
   } catch (error) {
@@ -226,7 +214,6 @@ app.post('/opening-info', async (req, res) => {
   }
 });
 
-// Get endgame tablebase info
 app.post('/endgame-info', async (req, res) => {
   try {
     if (!endgameDB) {
@@ -247,7 +234,6 @@ app.post('/endgame-info', async (req, res) => {
   }
 });
 
-// Get all available tablebases
 app.get('/tablebases', async (req, res) => {
   try {
     if (!endgameDB) {
@@ -262,7 +248,6 @@ app.get('/tablebases', async (req, res) => {
   }
 });
 
-// Analyze with time limit
 app.post('/analyze-time', async (req, res) => {
   try {
     if (!engine) {
@@ -283,7 +268,6 @@ app.post('/analyze-time', async (req, res) => {
   }
 });
 
-// Analyze with node limit
 app.post('/analyze-nodes', async (req, res) => {
   try {
     if (!engine) {
@@ -325,7 +309,6 @@ app.post('/perft', async (req, res) => {
   }
 });
 
-// Get current engine options
 app.get('/options', async (req, res) => {
   try {
     if (!engine) {
@@ -340,7 +323,7 @@ app.get('/options', async (req, res) => {
   }
 });
 
-// Get engine info
+
 app.get('/engine-info', async (req, res) => {
   try {
     if (!engine) {
@@ -355,7 +338,6 @@ app.get('/engine-info', async (req, res) => {
   }
 });
 
-// Set engine options
 app.post('/engine-options', async (req, res) => {
   try {
     if (!engine) {
@@ -376,7 +358,6 @@ app.post('/engine-options', async (req, res) => {
   }
 });
 
-// Shutdown engine
 app.post('/shutdown', async (req, res) => {
   try {
     if (engine) {
@@ -389,13 +370,11 @@ app.post('/shutdown', async (req, res) => {
   }
 });
 
-// Error handling
 app.use((err, req, res, next) => {
   console.error('Server error:', err);
   res.status(500).json({ error: 'Internal server error' });
 });
 
-// Start server
 app.listen(PORT, () => {
   console.log(`\n🚀 Chess Stockfish Backend Server running on http://localhost:${PORT}`);
   console.log(`📦 Stockfish: ${STOCKFISH_PATH}`);
@@ -404,7 +383,6 @@ app.listen(PORT, () => {
     .catch((err) => console.error('❌ Stockfish failed to start:', err.message, '\n'));
 });
 
-// Graceful shutdown
 process.on('SIGINT', async () => {
   console.log('\nShutting down...');
   if (engine) {
