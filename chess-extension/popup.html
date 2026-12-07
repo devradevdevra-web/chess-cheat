@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chess Analyzer Pro</title>
+  <link rel="stylesheet" href="popup.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>♟ Chess Analyzer Pro</h1>
+      <p class="subtitle" id="backendStatus">Connecting...</p>
+    </header>
+
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="analyze">Analyze</button>
+      <button class="tab-btn" data-tab="game">Game Analysis</button>
+      <button class="tab-btn" data-tab="settings">Settings</button>
+    </div>
+
+    <!-- ANALYZE TAB -->
+    <div id="analyze-tab" class="tab-content active">
+      <div class="controls">
+        <button id="analyzeBtn" class="btn btn-primary">
+          🔍 Analyze Position
+        </button>
+        <button id="getOpeningBtn" class="btn btn-secondary">
+          📖 Opening Info
+        </button>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;margin:8px 0;cursor:pointer;">
+        <input type="checkbox" id="showOnBoardToggle" checked>
+        Show best move on the board (arrow + "move X to Y")
+      </label>
+
+      <div class="controls">
+        <input type="text" id="fenManualInput" placeholder="Or paste FEN here..." style="flex: 1; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-size: 11px; font-family: monospace;">
+        <button id="analyzeFenBtn" class="btn btn-secondary" style="min-width: 80px;">Go</button>
+      </div>
+
+      <div id="loading" class="loading" style="display: none;">
+        <div class="spinner"></div>
+        <p id="loadingText">Analyzing position...</p>
+      </div>
+
+      <div id="results" class="results" style="display: none;">
+        <div class="evaluation">
+          <label>Evaluation</label>
+          <div id="eval" class="eval-score">+0.00</div>
+          <canvas id="evalChart" style="max-height: 150px;"></canvas>
+        </div>
+
+        <div class="best-move">
+          <label>Best Move</label>
+          <div id="bestMove" class="move">-</div>
+          <span id="moveEval" class="move-eval"></span>
+        </div>
+
+        <div class="top-moves">
+          <label>Best Moves</label>
+          <ul id="movesList"></ul>
+        </div>
+
+        <div id="openingInfo" class="opening-info" style="display: none;">
+          <label>Opening</label>
+          <div>
+            <span id="openingName">-</span>
+            <span id="openingEco" class="eco">-</span>
+          </div>
+        </div>
+
+        <div id="endgameInfo" class="endgame-info" style="display: none;">
+          <label>Endgame</label>
+          <div></div>
+          <small></small>
+        </div>
+
+        <div class="fen-display">
+          <label>FEN Position</label>
+          <input type="text" id="fenInput" readonly>
+        </div>
+
+        <div class="controls">
+          <button id="copyFenBtn" class="btn btn-small">📋 Copy FEN</button>
+          <button id="clearBtn" class="btn btn-small">Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME ANALYSIS TAB -->
+    <div id="game-tab" class="tab-content" style="display: none;">
+      <div class="game-analysis-controls">
+        <textarea id="pgnInput" placeholder="Paste PGN here..." rows="6" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; font-family: monospace; font-size: 11px;"></textarea>
+        <button id="analyzeGameBtn" class="btn btn-primary" style="margin-top: 10px; width: 100%;">
+          📊 Analyze Game
+        </button>
+      </div>
+
+      <div id="gameResults" class="game-results" style="display: none;">
+        <div class="game-stats">
+          <h3>Game Summary</h3>
+          <div class="stat-grid">
+            <div class="stat">
+              <span class="stat-label">Accuracy</span>
+              <span class="stat-value" id="accuracy">-</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Best Moves</span>
+              <span class="stat-value" id="bestMoveCount">-</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Blunders</span>
+              <span class="stat-value" id="blunderCount">-</span>
+            </div>
+            <div class="stat">
+              <span class="stat-label">Mistakes</span>
+              <span class="stat-value" id="mistakeCount">-</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="move-analysis">
+          <h3>Critical Moves</h3>
+          <ul id="criticalMovesList"></ul>
+        </div>
+      </div>
+    </div>
+
+    <!-- SETTINGS TAB -->
+    <div id="settings-tab" class="tab-content" style="display: none;">
+      <div class="settings-panel">
+        <h3>Engine Settings</h3>
+        
+        <div class="setting">
+          <label for="depthSlider">Analysis Depth</label>
+          <div class="slider-container">
+            <input type="range" id="depthSlider" min="10" max="30" value="20">
+            <span id="depthValue">20</span>
+          </div>
+        </div>
+
+        <div class="setting">
+          <label for="multiLineSlider">Multi-Line Analysis</label>
+          <div class="slider-container">
+            <input type="range" id="multiLineSlider" min="1" max="5" value="3">
+            <span id="multiLineValue">3</span>
+          </div>
+        </div>
+
+        <div class="setting">
+          <label for="threadsSlider">Threads</label>
+          <div class="slider-container">
+            <input type="range" id="threadsSlider" min="1" max="8" value="4">
+            <span id="threadsValue">4</span>
+          </div>
+        </div>
+
+        <div class="setting">
+          <label for="hashSlider">Hash Memory (MB)</label>
+          <div class="slider-container">
+            <input type="range" id="hashSlider" min="64" max="2048" step="64" value="512">
+            <span id="hashValue">512</span>
+          </div>
+        </div>
+
+        <div class="setting">
+          <label for="analysisMode">Analysis Mode</label>
+          <select id="analysisMode" style="width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 4px;">
+            <option value="depth">By Depth</option>
+            <option value="time">By Time (ms)</option>
+            <option value="nodes">By Nodes</option>
+          </select>
+        </div>
+
+        <div class="setting">
+          <label for="analysisValue">Mode Value</label>
+          <div class="slider-container">
+            <input type="number" id="analysisValue" min="1" value="20" style="flex: 1;">
+            <span id="analysisValueUnit">plies</span>
+          </div>
+        </div>
+
+        <div id="engineInfo" class="engine-info" style="display: none;">
+          <h4>Engine Status</h4>
+          <p id="engineStatus">-</p>
+          <div id="engineStats" style="font-size: 10px; margin-top: 6px;">
+            <div>Threads: <span id="engineThreads">-</span></div>
+            <div>Hash: <span id="engineHash">-</span>MB</div>
+            <div>Multi-PV: <span id="engineMultiPV">-</span></div>
+          </div>
+        </div>
+
+        <button id="applySettingsBtn" class="btn btn-primary" style="width: 100%; margin-top: 15px;">
+          ⚙️ Apply Settings
+        </button>
+
+        <button id="restartEngineBtn" class="btn btn-secondary" style="width: 100%; margin-top: 10px;">
+          🔄 Restart Engine
+        </button>
+
+        <button id="perftBtn" class="btn btn-secondary" style="width: 100%; margin-top: 10px;">
+          📊 Run Performance Test
+        </button>
+
+        <div id="advancedResults" style="margin-top: 15px; padding: 10px; background: #f3f4f6; border-radius: 6px; display: none;">
+          <h4 style="margin-bottom: 8px;">Advanced Analysis Results</h4>
+          <div id="advancedOutput" style="font-size: 11px; font-family: monospace; max-height: 150px; overflow-y: auto;"></div>
+        </div>
+      </div>
+    </div>
+
+    <div id="error" class="error" style="display: none;"></div>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>

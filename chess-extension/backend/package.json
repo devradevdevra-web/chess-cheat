@@ -1,0 +1,23 @@
+{
+  "name": "chess-stockfish-backend",
+  "version": "1.0.0",
+  "description": "Local backend server for chess.com analyzer using Stockfish",
+  "main": "server.js",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "chess.js": "^1.0.0-beta.5"
+  },
+  "devDependencies": {
+    "nodemon": "^3.0.1"
+  },
+  "engines": {
+    "node": ">=16.0.0"
+  }
+}
