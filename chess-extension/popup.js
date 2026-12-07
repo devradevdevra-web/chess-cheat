@@ -1,4 +1,4 @@
-// Popup script - handles UI interactions with backend
+
 
 let currentFen = null;
 let currentAnalysis = null;
@@ -6,7 +6,7 @@ let evalChart = null;
 let moveHistory = [];
 let historyChart = null;
 
-// DOM elements
+
 const analyzeBtn = document.getElementById('analyzeBtn');
 const getOpeningBtn = document.getElementById('getOpeningBtn');
 const analyzeGameBtn = document.getElementById('analyzeGameBtn');
@@ -37,36 +37,33 @@ const gameResults = document.getElementById('gameResults');
 const tabButtons = document.querySelectorAll('.tab-btn');
 const tabContents = document.querySelectorAll('.tab-content');
 
-// Tab switching
+
 tabButtons.forEach(btn => {
   btn.addEventListener('click', () => {
     const tab = btn.getAttribute('data-tab');
     
-    // Update active button
     tabButtons.forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     
-    // Update active content
     tabContents.forEach(content => content.classList.remove('active'));
     document.getElementById(`${tab}-tab`).classList.add('active');
   });
 });
 
-// Show loading state
+
 function showLoading(text = 'Analyzing position...') {
   hideAll();
   loadingText.textContent = text;
   loadingDiv.style.display = 'block';
 }
 
-// Show error
 function showError(message) {
   hideAll();
   errorDiv.textContent = message;
   errorDiv.style.display = 'block';
 }
 
-// Hide all results
+
 function hideAll() {
   loadingDiv.style.display = 'none';
   resultsDiv.style.display = 'none';
@@ -74,7 +71,7 @@ function hideAll() {
   gameResults.style.display = 'none';
 }
 
-// Hide all results
+
 function hideAll() {
   loadingDiv.style.display = 'none';
   resultsDiv.style.display = 'none';
@@ -82,7 +79,7 @@ function hideAll() {
   gameResults.style.display = 'none';
 }
 
-// Check backend status
+
 async function checkBackendStatus() {
   try {
     const response = await chrome.runtime.sendMessage({ action: 'engineInfo' });
@@ -99,11 +96,10 @@ async function checkBackendStatus() {
   }
 }
 
-// Read the current board from the chess.com tab. Throws with a readable message.
+
 async function getBoardPosition() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.url?.includes('chess.com')) throw new Error('Not on chess.com - navigate to chess.com first');
-  // 1) Ask the content script (fast path, uses page-hook.js).
   const response = await new Promise((resolve) => {
     const timeoutId = setTimeout(() => resolve(null), 2000);
     chrome.tabs.sendMessage(tab.id, { action: 'getPosition' }, (res) => {
@@ -114,8 +110,6 @@ async function getBoardPosition() {
   if (response?.fen) return response.fen;
   if (response?.blocked) throw new Error(response.error);
 
-  // 2) Fallback: read the board straight from the page. Works even if the
-  //    content scripts aren't there yet (e.g. extension reloaded, page not refreshed).
   const direct = await readBoardDirectly(tab.id);
   if (direct?.fen) return direct.fen;
   if (direct?.blocked) throw new Error('Board detection is off during games against people (chess.com Fair Play). It works vs bots, on the Analysis board, and after a game ends.');
@@ -167,7 +161,7 @@ async function analyzePosition() {
       action: 'analyze',
       fen: currentFen,
       depth,
-      moveTime: 1500 // never wait more than 1.5 s
+      moveTime: 1500
     });
 
     console.log('✅ Analysis response:', response);
@@ -185,7 +179,6 @@ async function analyzePosition() {
   }
 }
 
-// Display analysis results
 function displayAnalysis(analysis) {
   hideAll();
   
@@ -197,13 +190,11 @@ function displayAnalysis(analysis) {
   fenInput.value = currentFen;
   currentAnalysis = analysis;
 
-  // Display best move and evaluation
   const firstLine = analysis.analysis[0];
   if (firstLine) {
     const move = firstLine.move;
     const eval_ = firstLine.analysis.score;
     
-    // Format evaluation
     if (eval_.type === 'mate') {
       evalScore.textContent = `M${eval_.value}`;
       evalScore.className = eval_.value > 0 ? 'eval-score' : 'eval-score negative';
@@ -217,7 +208,6 @@ function displayAnalysis(analysis) {
     moveEval.textContent = `Depth ${firstLine.analysis.depth}`;
   }
 
-  // Show only top 3 moves with scores in the line
   movesList.innerHTML = '';
   
   for (let i = 0; i < Math.min(3, analysis.analysis.length); i++) {
@@ -227,15 +217,12 @@ function displayAnalysis(analysis) {
       ? `M${line.analysis.score.value}`
       : (line.analysis.score.value / 100).toFixed(2);
     
-    // Create main move container
     const li = document.createElement('li');
     li.className = i === 0 ? 'best-move' : 'alt-move';
     li.style.borderLeft = i === 0 ? '4px solid #4ade80' : `4px solid rgba(74, 222, 128, ${1 - i * 0.15})`;
     
-    // Rank label
     const rankLabel = i === 0 ? '🏆 TOP' : `#${i + 1}`;
     
-    // Main move line with evaluation
     li.innerHTML = `
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
         <div>
@@ -246,7 +233,6 @@ function displayAnalysis(analysis) {
       </div>
     `;
     
-    // Show principal variation with inline scores for each of your moves
     if (line.analysis.pv && line.analysis.pv.length > 0) {
       const pvDiv = document.createElement('div');
       pvDiv.style.cssText = 'font-size: 10px; color: #aaa; margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(100,100,100,0.2); line-height: 1.6; font-family: monospace;';
@@ -257,7 +243,6 @@ function displayAnalysis(analysis) {
       for (let j = 0; j < Math.min(3, line.analysis.pv.length); j++) {
         const mv = line.analysis.pv[j];
         if (typeof mv === 'string') {
-          // Only show your moves (even indices are your moves in PV)
           const isYourMove = j % 2 === 0;
           if (isYourMove) {
             const moveDisplay = `${mv.substring(0, 2)}${mv.substring(2, 4)}`;
@@ -265,7 +250,6 @@ function displayAnalysis(analysis) {
             const scoreValue = (currentScore / 100).toFixed(2);
             pvHtml += `🟢${moveDisplay} <span style="color: #4ade80; font-weight: 600;">${scoreDisplay}${scoreValue}</span>  `;
           } else {
-            // Update score after opponent move (flip perspective)
             currentScore = -currentScore;
           }
         }
@@ -278,7 +262,6 @@ function displayAnalysis(analysis) {
     movesList.appendChild(li);
   }
 
-  // Show opening info if available
   if (analysis.opening) {
     document.getElementById('openingInfo').style.display = 'block';
     document.getElementById('openingName').textContent = analysis.opening.name;
@@ -287,7 +270,6 @@ function displayAnalysis(analysis) {
     document.getElementById('openingInfo').style.display = 'none';
   }
 
-  // Show endgame info if available
   if (analysis.endgame) {
     const endgameDiv = document.getElementById('endgameInfo');
     if (!endgameDiv) {
@@ -312,7 +294,6 @@ function displayAnalysis(analysis) {
   updateEvalChart();
 }
 
-// Add to move history
 function addToMoveHistory(fen, analysis) {
   if (!analysis.analysis || analysis.analysis.length === 0) return;
   
@@ -337,7 +318,6 @@ function addToMoveHistory(fen, analysis) {
   updateHistoryChart();
 }
 
-// Update evaluation chart
 function updateEvalChart() {
   if (!currentAnalysis || currentAnalysis.analysis.length === 0) return;
 
@@ -359,7 +339,6 @@ function updateEvalChart() {
       evalChart.destroy();
     }
 
-    // Check if Chart library is available
     if (typeof Chart === 'undefined') {
       console.log('Chart.js not loaded yet, skipping chart');
       return;
@@ -402,7 +381,6 @@ function updateEvalChart() {
   }
 }
 
-// Update history chart
 function updateHistoryChart() {
   if (moveHistory.length === 0) return;
 
@@ -477,17 +455,14 @@ async function analyzeGame() {
   }
 }
 
-// Display game analysis results
 function displayGameAnalysis(analysis) {
   hideAll();
   
-  // Update stats
   document.getElementById('accuracy').textContent = analysis.stats.accuracy + '%';
   document.getElementById('bestMoveCount').textContent = analysis.stats.bestMoves;
   document.getElementById('blunderCount').textContent = analysis.stats.blunders;
   document.getElementById('mistakeCount').textContent = analysis.stats.mistakes;
 
-  // Display critical moves
   const criticalMoves = analysis.moves.filter(m => m.classification !== 'best');
   const criticalList = document.getElementById('criticalMovesList');
   criticalList.innerHTML = '';
@@ -508,7 +483,6 @@ function displayGameAnalysis(analysis) {
   gameResults.style.display = 'block';
 }
 
-// Settings
 depthSlider.addEventListener('input', e => {
   depthValue.textContent = e.target.value;
 });
@@ -525,7 +499,6 @@ hashSlider.addEventListener('input', e => {
   hashValue.textContent = e.target.value;
 });
 
-// Analysis mode selector
 document.getElementById('analysisMode').addEventListener('change', (e) => {
   const valueUnit = document.getElementById('analysisValueUnit');
   const valueInput = document.getElementById('analysisValue');
@@ -569,8 +542,7 @@ applySettingsBtn.addEventListener('click', async () => {
       action: 'setOptions',
       options
     });
-    
-    // Store analysis mode preference
+
     chrome.storage.sync.set({
       analysisMode: mode,
       analysisValue: value,
@@ -595,7 +567,6 @@ restartEngineBtn.addEventListener('click', async () => {
   }
 });
 
-// Performance test
 document.getElementById('perftBtn').addEventListener('click', async () => {
   try {
     if (!currentFen) {
@@ -634,7 +605,6 @@ function displayAdvancedResults(text) {
   resultsDiv.style.display = 'block';
 }
 
-// Copy FEN
 copyFenBtn.addEventListener('click', () => {
   navigator.clipboard.writeText(fenInput.value);
   copyFenBtn.textContent = '✓ Copied!';
@@ -643,14 +613,12 @@ copyFenBtn.addEventListener('click', () => {
   }, 2000);
 });
 
-// Clear
 clearBtn.addEventListener('click', () => {
   hideAll();
   currentFen = null;
   movesList.innerHTML = '';
 });
 
-// Get opening info
 document.getElementById('getOpeningBtn').addEventListener('click', async () => {
   try {
     if (!currentFen) {
@@ -679,11 +647,9 @@ document.getElementById('getOpeningBtn').addEventListener('click', async () => {
   }
 });
 
-// Button listeners
 analyzeBtn.addEventListener('click', analyzePosition);
 analyzeGameBtn.addEventListener('click', analyzeGame);
 
-// Manual FEN input
 document.getElementById('analyzeFenBtn').addEventListener('click', async () => {
   const fen = document.getElementById('fenManualInput').value.trim();
   if (!fen) {
@@ -713,9 +679,6 @@ document.getElementById('analyzeFenBtn').addEventListener('click', async () => {
   }
 });
 
-// Make sure the board overlay scripts are running in the chess.com tab.
-// (They only auto-load on a fresh page load; this covers tabs that were open
-// before the extension was installed or reloaded.)
 async function ensureBoardScripts() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
   if (!tab?.url?.includes('chess.com')) return null;
@@ -726,7 +689,6 @@ async function ensureBoardScripts() {
   return tab;
 }
 
-// After "Analyze Position", draw the best move on the board right away.
 async function drawOnBoard(fen, response) {
   const line = response?.analysis?.[0];
   if (!line?.move || !showOnBoardToggle.checked) return;
@@ -735,14 +697,13 @@ async function drawOnBoard(fen, response) {
   chrome.tabs.sendMessage(tab.id, { action: 'showBestMove', fen, move: line.move, score: line.analysis?.score }, () => void chrome.runtime.lastError);
 }
 
-// Initialize
+
 checkBackendStatus();
 setInterval(checkBackendStatus, 5000);
 ensureBoardScripts();
 
 console.log('✓ Popup script loaded');
 
-// On-board best-move overlay toggle (content.js reads this setting)
 const showOnBoardToggle = document.getElementById('showOnBoardToggle');
 chrome.storage.sync.get(['showOnBoard'], (s) => {
   showOnBoardToggle.checked = s.showOnBoard !== false;
