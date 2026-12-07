@@ -5,7 +5,6 @@ export class GameAnalyzer {
   }
 
   async analyzeGame(pgn, depth = 18) {
-    // Parse PGN and analyze each position
     const moves = this.parsePGN(pgn);
     const analysis = {
       moves: [],
@@ -26,20 +25,16 @@ export class GameAnalyzer {
       const move = moves[i];
       
       try {
-        // Analyze position before move
         const evaluation = await this.engine.evaluate(fen, depth);
         const beforeEval = evaluation.score.value;
         const bestMove = evaluation.bestMove;
 
-        // Check if move is best
         const isBestMove = move === bestMove;
         
-        // Calculate evaluation drop
         const moveAnalysis = await this.engine.evaluate(fen + ` ${move}`, depth - 2);
         const afterEval = moveAnalysis.score.value;
         const evalDrop = Math.abs(afterEval - beforeEval);
 
-        // Classify move
         let moveClass = 'best';
         if (!isBestMove) {
           if (evalDrop < 50) moveClass = 'good';
@@ -79,13 +74,10 @@ export class GameAnalyzer {
   }
 
   parsePGN(pgn) {
-    // Simple PGN parser - extracts moves
     const moves = [];
     
-    // Remove headers
     let content = pgn.replace(/\[.*?\]/g, '');
     
-    // Extract moves
     const moveRegex = /\b([a-h][1-8]|O-O-O|O-O|[KQRBN]?[a-h]?[1-8]?x?[a-h][1-8](?:=[QRBN])?)[!?]*\b/g;
     let match;
     
@@ -100,7 +92,6 @@ export class GameAnalyzer {
   }
 
   findWeaknesses(analysis) {
-    // Identify patterns in mistakes
     const weaknesses = {
       blunders: analysis.moves.filter(m => m.classification === 'blunder'),
       mistakes: analysis.moves.filter(m => m.classification === 'mistake'),
