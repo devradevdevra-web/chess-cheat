@@ -1,19 +1,9 @@
-// Content script (isolated world) - bridges page-hook.js and the extension.
-//
-// page-hook.js runs in the page's MAIN world, reads the position from
-// chess.com's <wc-chess-board>.game, and posts it here with window.postMessage.
-// If that hook ever stops working, we fall back to reading the piece classes
-// in the DOM (e.g. "piece wp square-52" = white pawn on e2), but only on
-// analysis/review pages, because that fallback cannot tell whether a game is live.
 
-// Wrapped so it can be injected again safely (the extension also injects it
-// into already-open tabs after install/reload, without a page refresh).
 (() => {
 if (window.__ccaContentLoaded) return;
 window.__ccaContentLoaded = true;
 
-// True while this script still belongs to a live extension. After the
-// extension is reloaded, old copies must go quiet so they don't fight the new one.
+
 const alive = () => { try { return !!chrome.runtime?.id; } catch { return false; } };
 
 const SRC = 'chess-analyzer-ext';
@@ -27,11 +17,7 @@ window.addEventListener('message', (e) => {
   onPositionChanged(latest);
 });
 
-// ---- Best-move overlay -------------------------------------------------
-// When "Show best move on board" is on, every new position is sent to
-// Stockfish and the answer is drawn on the board: an arrow from the piece to
-// its target square, both squares highlighted, and a label such as
-// "Knight g1 → f3 · +0.35". Off during active games (no FEN is provided then).
+
 
 const PIECE_NAMES = { p: 'Pawn', n: 'Knight', b: 'Bishop', r: 'Rook', q: 'Queen', k: 'King' };
 let overlaySettings = { showOnBoard: true, boardDepth: 30 };
@@ -61,30 +47,25 @@ function onPositionChanged(state, force = false) {
   clearOverlay();
   showLabel('Thinking…');
   clearTimeout(debounceTimer);
-  // Wait a moment so clicking quickly through moves doesn't queue analyses.
   debounceTimer = setTimeout(() => requestBestMove(state.fen), 120);
 }
 
 async function requestBestMove(fen) {
   try {
-    // Time-limited, not depth-limited: on a multi-core CPU, 450 ms with all
-    // threads searches ~7x more positions than the old 1-thread depth search,
-    // so the answer is both faster and stronger. boardDepth is only an upper bound.
     const res = await chrome.runtime.sendMessage({
       action: 'analyze', fen, depth: overlaySettings.boardDepth,
       multiLine: 5, moveTime: 450, latestOnly: true,
     });
-    if (fen !== pendingFen || res?.superseded) return; // position changed while Stockfish was thinking
+    if (fen !== pendingFen || res?.superseded) return;
     
     if (!res?.analysis || res.analysis.length === 0) {
       showLabel(res?.error ? 'Engine unavailable – is the backend running?' : 'No legal moves');
       return;
     }
     
-    // Show all top 5 moves with opponent responses on the board
     drawAllTopMoves(fen, res.analysis);
   } catch {
-    if (!alive()) return; // extension was reloaded; the new copy takes over
+    if (!alive()) return; 
     if (fen === pendingFen) showLabel('Engine unavailable – is the backend running?');
   }
 }
@@ -96,27 +77,21 @@ function drawAllTopMoves(fen, analysis) {
   
   const flipped = board.classList.contains('flipped');
   
-  // Show only top 3 moves as arrows with their continuation lines (green only)
   for (let i = 0; i < Math.min(3, analysis.length); i++) {
     const line = analysis[i];
     const uci = line.move;
     
-    // Color based on rank: brighter for best move
     const opacity = [0.95, 0.75, 0.55][i];
     
-    // Draw the main move (green - your move) with score
     drawArrow(uci, flipped, `rgba(74, 222, 128, ${opacity})`, i, 'your', line.analysis.score);
     
-    // Draw the continuation line (only green for your follow-up moves, skip opponent)
     if (line.analysis.pv && line.analysis.pv.length > 1) {
       let currentScore = line.analysis.score;
       for (let j = 1; j < Math.min(4, line.analysis.pv.length); j++) {
         const contMove = line.analysis.pv[j];
         if (typeof contMove === 'string') {
-          // Only draw YOUR moves (even indices in PV after the first)
-          const isYourMove = j % 2 === 0; // even indices are your moves
+          const isYourMove = j % 2 === 0; 
           if (isYourMove) {
-            // Flip score perspective after opponent move
             const moveScore = {
               type: currentScore.type,
               value: -currentScore.value
@@ -124,7 +99,6 @@ function drawAllTopMoves(fen, analysis) {
             drawArrow(contMove, flipped, `rgba(74, 222, 128, ${opacity * 0.5})`, i * 10 + j, 'your', moveScore);
             currentScore = moveScore;
           } else {
-            // Update score after opponent move
             currentScore = {
               type: currentScore.type,
               value: -currentScore.value
@@ -135,16 +109,13 @@ function drawAllTopMoves(fen, analysis) {
     }
   }
   
-  // Create moves panel showing all analysis (3 moves only)
   createMovesPanel(analysis, fen);
   
-  // Show label with top move + opponent response
   if (analysis.length > 0) {
     const topMove = analysis[0];
     const moveStr = describeMove(fen, topMove.move);
     const scoreStr = formatScore(topMove.analysis?.score, fen);
     
-    // Show opponent's likely response
     let opponentResponse = '';
     if (topMove.analysis.pv && topMove.analysis.pv.length > 1) {
       const opMove = topMove.analysis.pv[1];
@@ -164,8 +135,7 @@ function drawArrow(uci, flipped, color, id, moveType, score) {
   const from = uci.slice(0, 2), to = uci.slice(2, 4);
   const [x1, y1] = squareCenter(from, flipped);
   const [x2, y2] = squareCenter(to, flipped);
-  
-  // Stop shaft short so arrowhead ends inside target square
+
   const len = Math.hypot(x2 - x1, y2 - y1);
   const ex = x2 - ((x2 - x1) / len) * 3.2, ey = y2 - ((y2 - y1) / len) * 3.2;
   
@@ -174,7 +144,6 @@ function drawArrow(uci, flipped, color, id, moveType, score) {
   svg.setAttribute('viewBox', '0 0 100 100');
   svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;';
   
-  // Draw the arrow line - clean, no text
   svg.innerHTML = `
     <defs><marker id="cca-head-${id}" markerWidth="4" markerHeight="4" refX="1.2" refY="2" orient="auto" markerUnits="strokeWidth">
       <path d="M0,0 L4,2 L0,4 Z" fill="${color}"/></marker></defs>
@@ -183,7 +152,6 @@ function drawArrow(uci, flipped, color, id, moveType, score) {
   
   getOverlay().appendChild(svg);
   
-  // Highlight target square (green)
   addHighlight(to, `rgba(74, 222, 128, 0.3)`);
 }
 
@@ -200,7 +168,6 @@ function pieceAt(fen, sq) {
 
 function formatScore(score, fen) {
   if (!score) return '';
-  // Stockfish scores are from the side to move; show them from White's view.
   const sign = fen.split(' ')[1] === 'b' ? -1 : 1;
   const v = score.value * sign;
   if (score.type === 'mate') return v > 0 ? `#${Math.abs(v)} for White` : `#${Math.abs(v)} for Black`;
@@ -262,7 +229,6 @@ function createMovesPanel(analysis, fen) {
   
   let html = '<div style="font-weight: 700; margin-bottom: 8px; border-bottom: 1px solid #81b64c; padding-bottom: 6px;">📊 TOP 3 MOVES</div>';
   
-  // Show only top 3 moves
   for (let i = 0; i < Math.min(3, analysis.length); i++) {
     const line = analysis[i];
     const moveStr = `${line.move.substring(0, 2)}${line.move.substring(2, 4)}`;
@@ -273,10 +239,8 @@ function createMovesPanel(analysis, fen) {
     const color = i === 0 ? '#4ade80' : `rgba(74, 222, 128, ${0.8 - i * 0.15})`;
     const rank = i === 0 ? '🏆' : `#${i + 1}`;
     
-    // Format score with sign
     const scoreSign = line.analysis.score.value >= 0 ? '+' : '';
     
-    // Build line with inline scores for each move
     let lineHtml = '';
     if (line.analysis.pv && line.analysis.pv.length > 0) {
       let currentScore = line.analysis.score.value;
@@ -357,7 +321,6 @@ function drawBestMove(fen, uci, score) {
 
   const [x1, y1] = squareCenter(from, flipped);
   const [x2, y2] = squareCenter(to, flipped);
-  // Stop the shaft short so the arrowhead ends inside the target square.
   const len = Math.hypot(x2 - x1, y2 - y1);
   const ex = x2 - ((x2 - x1) / len) * 3.2, ey = y2 - ((y2 - y1) / len) * 3.2;
   const svgNS = 'http://www.w3.org/2000/svg';
@@ -389,7 +352,6 @@ function requestFreshState(timeoutMs = 400) {
   });
 }
 
-// ---- DOM fallback ------------------------------------------------------
 
 function isAnalysisPage() {
   return /^\/(analysis|game\/.*review|.*\/review)/.test(location.pathname);
@@ -428,7 +390,6 @@ function readFenFromDom() {
   return `${placement} w ${castling} - 0 1`;
 }
 
-// ---- Public API for the popup ----------------------------------------
 
 async function getPosition() {
   const state = await requestFreshState();
@@ -443,9 +404,7 @@ async function getPosition() {
   return { error: 'No chess board found on this page.' };
 }
 
-// ---- Highlights ------------------------------------------------------
-// chess.com positions anything with a "square-XY" class on the board grid
-// (and handles flipping), so we add our own overlay elements that way.
+
 
 function squareClass(sq) {
   if (!/^[a-h][1-8]$/.test(sq)) return null;
@@ -472,7 +431,6 @@ chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
     return true; // async response
   }
   if (request.action === 'showBestMove') {
-    // Sent by the popup after "Analyze Position": draw it right away.
     if (request.fen && request.move) {
       pendingFen = request.fen;
       drawBestMove(request.fen, request.move, request.score);
